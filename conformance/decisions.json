@@ -2350,7 +2350,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2407,7 +2407,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2464,7 +2464,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2521,7 +2521,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2578,7 +2578,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2635,7 +2635,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2692,7 +2692,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2749,7 +2749,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2806,7 +2806,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2863,7 +2863,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -2920,7 +2920,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4398,7 +4398,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4455,7 +4455,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4512,7 +4512,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4569,7 +4569,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4626,7 +4626,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4683,7 +4683,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4740,7 +4740,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4797,7 +4797,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4854,7 +4854,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4911,7 +4911,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
@@ -4968,7 +4968,7 @@
        "applies": "always",
        "decision": "deny",
        "match": {
-        "command": "(^|/)\\.env(\\.|$)|/\\.ssh/|(^|/)id_(rsa|ed25519|ecdsa)|/etc/(shadow|gshadow|sudoers)|\\.pem$|\\.key$"
+        "command": "(^|[\\s/'\"=:<])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s'\"/;|&>)])|/\\.ssh/|\\bid_(rsa|ed25519|ecdsa)\\b|/etc/(shadow|gshadow|sudoers)|\\.pem\\b|\\.key\\b"
        }
       },
       {
