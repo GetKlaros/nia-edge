@@ -102,12 +102,13 @@ EOF
 # The agent's terminal sees the change in a new container; its gateway reads
 # its configuration when it starts.
 restart_agent() {
-  as_agent "podman ps -aq | xargs -r podman rm -f" >/dev/null 2>&1 || true
+  say "starting $AGENT's terminal again"
+  as_agent "timeout 60 podman ps -aq | xargs -r timeout 60 podman rm -f" >/dev/null 2>&1 || true
   # Rootless Podman keeps its namespaces in a pause process: started again,
   # it sees the mounts made since.
-  as_agent "podman system migrate" >/dev/null 2>&1 || true
-  if as_agent "systemctl --user is-active --quiet hermes-gateway" 2>/dev/null; then
-    as_agent "systemctl --user restart hermes-gateway" || say "restart $AGENT's gateway yourself: sudo -iu $AGENT hermes gateway restart"
+  as_agent "timeout 60 podman system migrate" >/dev/null 2>&1 || true
+  if as_agent "timeout 10 systemctl --user is-active --quiet hermes-gateway" 2>/dev/null; then
+    as_agent "timeout 120 systemctl --user restart hermes-gateway" || say "restart $AGENT's gateway yourself: sudo -iu $AGENT hermes gateway restart"
   fi
 }
 
@@ -174,7 +175,9 @@ mode=rw
 # The agent's user: the folder and what it holds, and what is made in it;
 # the person keeps their own access to what the agent makes. Above it, only
 # passing through.
-owner=$(stat -c %U "$REAL")
+# By number: a name lookup (NSS) can hang on an unknown owner.
+owner=$(stat -c %u "$REAL")
+say "giving $AGENT the folder ($(find "$REAL" -xdev 2>/dev/null | wc -l) files and folders, this can take a moment)"
 if [ "$mode" = rw ]; then
   setfacl -R -m "u:$AGENT:rwX" "$REAL"
   find "$REAL" -type d -exec setfacl -d -m "u:$AGENT:rwX" -m "u:$owner:rwX" {} +
@@ -207,6 +210,7 @@ systemctl daemon-reload
 systemctl enable --now "$unit" >/dev/null 2>&1 || fail "cannot bind $REAL at $bound (systemctl status $unit)"
 runuser -u "$AGENT" -- test -r "$bound" -a -x "$bound" || fail "$AGENT still cannot open $bound (a filesystem without ACLs?)"
 
+say "adding it to $AGENT's Hermes"
 hermes_volumes "volume-add '$bound' '$inside' $mode"
 awk -F '\t' -v p="$REAL" '$1 != p' "$SHARES" > "$SHARES.new"
 printf '%s\t%s\t%s\n' "$REAL" "$inside" "$mode" >> "$SHARES.new"
