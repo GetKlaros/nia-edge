@@ -52,7 +52,11 @@ private code base; this repository is public.
   OpenClaw installers never leave the agent under a person's account without
   saying so, and run its terminal (OpenClaw: every sandboxed tool, exec never
   on the host, no tool that changes its configuration) in a rootless
-  container without network or host directory. `nia-edge agents` only
+  container without network or host directory, but the folders a person
+  shares (`nia-edge share`, Hermes): each bound under /srv/nia-shares and
+  given to the agent's user there alone, never a way through the folders
+  above it; a home, the system's folders, the agent's own and folders of
+  keys are never shared. `nia-edge agents` only
   reports; what it reports decides nothing.
 - An agent governed by its hooks (Claude Code, Codex, Gemini CLI, and
   OpenCode through nia-edge's plugin) gets them in the machine's own

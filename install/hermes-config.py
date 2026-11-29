@@ -22,6 +22,12 @@ Run as the agent, with Hermes' Python, -I, and HERMES_HOME set. One argument
   host      adds nia-edge's MCP server of host actions, as "host": its
             tools reach the model as mcp__host__<action>, also on the
             platforms whose saved toolsets list MCP servers
+  volume-add <host path> <container path> <rw|ro>
+            lists a folder of the machine in the terminal's containers
+            (terminal.docker_volumes), and lets git there trust a folder
+            another user owns (install/share-linux.sh)
+  volume-remove <host path>
+            takes it out of that list
   pay       adds nia-edge's payment tool, as "nia_pay": the model sees
             mcp__nia_pay__pay, which pays only as Nia and the company's vault
             allow
@@ -198,9 +204,42 @@ def modelkeys() -> int:
     return 0
 
 
+# A shared folder belongs to a person: in the container it shows another
+# owner, which git refuses unless told to trust it.
+GIT_TRUST = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": "*"}
+
+
+def volumes(mode: str, path: str, inside: str = "", access: str = "rw") -> int:
+    from hermes_cli.config import read_raw_config, save_config
+
+    if not path.startswith("/") or ":" in path or (mode == "volume-add" and (not inside.startswith("/workspace/") or ":" in inside or access not in ("rw", "ro"))):
+        return 2
+    config = read_raw_config()
+    terminal = config.get("terminal")
+    if not isinstance(terminal, dict):
+        terminal = {}
+    listed = terminal.get("docker_volumes")
+    listed = [str(item) for item in listed] if isinstance(listed, list) else []
+    kept = [item for item in listed if item.split(":", 1)[0] != path]
+    if mode == "volume-add":
+        kept.append(f"{path}:{inside}" + (":ro" if access == "ro" else ""))
+        env = terminal.get("docker_env")
+        env = dict(env) if isinstance(env, dict) else {}
+        env.update(GIT_TRUST)
+        terminal["docker_env"] = env
+    terminal["docker_volumes"] = kept
+    config["terminal"] = terminal
+    save_config(config)
+    return 0
+
+
 def main(mode: str, *rest: str) -> int:
     if mode in ("local", "remote") and len(rest) == 1:
         return local(rest[0], mode)
+    if mode == "volume-add" and len(rest) == 3:
+        return volumes(mode, *rest)
+    if mode == "volume-remove" and len(rest) == 1:
+        return volumes(mode, rest[0])
     if rest:
         return 2
     if mode == "mcp":
@@ -271,4 +310,4 @@ def main(mode: str, *rest: str) -> int:
     return 2
 
 
-sys.exit(main(*sys.argv[1:]) if 2 <= len(sys.argv) <= 3 else 2)
+sys.exit(main(*sys.argv[1:]) if 2 <= len(sys.argv) <= 5 else 2)
