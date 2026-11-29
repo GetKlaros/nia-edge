@@ -57,7 +57,8 @@ private code base; this repository is public.
   its proxy deciding every site; OpenClaw: without network) and without
   host directory, but the folders a person
   shares (`nia-edge share`, Hermes): each bound under /srv/nia-shares and
-  given to the agent's user there alone, never a way through the folders
+  given to the agent's user there alone (an idmapped bind where the
+  filesystem takes one, nothing written on the files; else an ACL), never a way through the folders
   above it; a home, the system's folders, the agent's own and folders of
   keys are never shared. `nia-edge agents` only
   reports; what it reports decides nothing.
