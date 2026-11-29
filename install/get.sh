@@ -92,9 +92,11 @@ if [ "$STEP" = apply ]; then
       # A Hermes of this machine: its terminal's network through nia-edge's proxy.
       agent_home=$(getent passwd "${user:-hermes}" 2>/dev/null | cut -d: -f6 || true)
       if [ -n "$user" ] && [ -f "$agent_home/.hermes/config.yaml" ]; then
-        sh "$work/share-linux.sh" --network-only >/dev/null 2>&1 &&
-          say "$user's terminal now reaches the network through nia-edge (npm, pip, git), decided by Euthyna" ||
+        if sh "$work/share-linux.sh" --network-only >/dev/null 2>&1; then
+          say "$user's terminal now reaches the network through nia-edge (npm, pip, git), decided by Euthyna"
+        else
           say "$user's terminal keeps no network: run this again, or install Hermes again"
+        fi
       fi
       # A key Euthyna refuses: the part that asks knows what to do with it.
       case "$beat" in *'refused (401'*) exit 10 ;; esac
