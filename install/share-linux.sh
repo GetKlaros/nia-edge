@@ -9,8 +9,11 @@
 #
 # The agent gets that folder and nothing else of a person's: the folder is
 # bound under /srv/nia-shares (a systemd mount, kept across reboots) and the
-# agent's user is given it there (an ACL, its own and what it creates). It
-# is never given a way through the folders above it: the rest of the
+# agent's user is given it there. Where the kernel and mount(8) can, the
+# bind is idmapped: the owner's files are the agent's through it alone,
+# nothing is written on them, and what the agent makes is the owner's on
+# disk; elsewhere, an ACL on each file, which takes a while on a large
+# folder. It is never given a way through the folders above it: the rest of the
 # person's home stays closed to it, its terminal's container and the
 # programs it runs on the machine alike. Its container keeps no network: what the agent sends still goes
 # through nia-edge, and Nia decides it. A folder the system needs, a home
@@ -54,8 +57,8 @@ touch "$SHARES"
 chmod 0644 "$SHARES"
 if [ "$ACTION" = list ]; then
   if [ -s "$SHARES" ]; then
-    # path<TAB>container path<TAB>rw|ro
-    while IFS="$(printf '\t')" read -r path inside mode; do
+    # path<TAB>container path<TAB>rw|ro<TAB>idmap|acl (none: acl)
+    while IFS="$(printf '\t')" read -r path inside mode _; do
       echo "$path -> $inside ($mode)"
     done < "$SHARES"
   else
@@ -68,10 +71,13 @@ fi
 AGENT_UID=$(id -u "$AGENT" 2>/dev/null) || fail "no agent user $AGENT on this machine (NIA_AGENT names another)"
 AGENT_HOME=$(getent passwd "$AGENT" | cut -d: -f6)
 [ -d "$AGENT_HOME/.hermes" ] || fail "$AGENT runs no Hermes: sharing a folder works with Hermes only, for now"
-if ! command -v setfacl >/dev/null; then
+AGENT_GID=$(id -g "$AGENT")
+
+need_setfacl() {
+  command -v setfacl >/dev/null && return 0
   command -v apt-get >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq acl >/dev/null 2>&1 || true
   command -v setfacl >/dev/null || fail "setfacl is required (apt install acl)"
-fi
+}
 
 as_agent() {
   runuser -u "$AGENT" -- env HOME="$AGENT_HOME" USER="$AGENT" LOGNAME="$AGENT" XDG_RUNTIME_DIR="/run/user/$AGENT_UID" \
@@ -141,8 +147,11 @@ if [ "$ACTION" = remove ]; then
   rm -f "/etc/systemd/system/$unit"
   systemctl daemon-reload
   rmdir "$bound" 2>/dev/null || true
-  setfacl -R -x "u:$AGENT" "$REAL" 2>/dev/null || true
-  setfacl -R -d -x "u:$AGENT" "$REAL" 2>/dev/null || true
+  # An idmapped bind wrote nothing on the folder; an ACL is taken back.
+  if [ "$(printf '%s\n' "$line" | cut -f4)" != idmap ] && command -v setfacl >/dev/null; then
+    say "taking $AGENT's access off each file"
+    setfacl -R -x "u:$AGENT" -x "d:u:$AGENT" "$REAL" 2>/dev/null || setfacl -R -x "u:$AGENT" "$REAL" 2>/dev/null || true
+  fi
   awk -F '\t' -v p="$REAL" '$1 != p' "$SHARES" > "$SHARES.new" && mv "$SHARES.new" "$SHARES"
   restart_agent
   say "$REAL is no longer shared with $AGENT ($inside is gone from its container)"
@@ -180,25 +189,55 @@ done
 mode=rw
 [ "$READ_ONLY" -eq 0 ] || mode=ro
 
-# The agent's user: the folder and what it holds, and what is made in it;
-# the person keeps their own access to what the agent makes. Above it, only
-# passing through.
-# By number: a name lookup (NSS) can hang on an unknown owner.
-owner=$(stat -c %u "$REAL")
-say "giving $AGENT the folder ($(find "$REAL" -xdev 2>/dev/null | wc -l) files and folders, this can take a moment)"
-if [ "$mode" = rw ]; then
-  setfacl -R -m "u:$AGENT:rwX" "$REAL"
-  find "$REAL" -type d -exec setfacl -d -m "u:$AGENT:rwX" -m "u:$owner:rwX" {} +
-else
-  setfacl -R -m "u:$AGENT:rX" "$REAL"
-  find "$REAL" -type d -exec setfacl -d -m "u:$AGENT:rX" {} +
-fi
+# The folder's owner, by number, from find: a name lookup (NSS) can hang on
+# an unknown owner, and some stat(1) (uutils) wait on the table of mounts.
+owner=$(find "$REAL" -maxdepth 0 -printf '%U')
+owner_gid=$(find "$REAL" -maxdepth 0 -printf '%G')
+[ "$owner" -ne 0 ] || fail "$REAL belongs to root: share a folder of a person's"
+
 # The folder, bound where the agent's user may reach it without passing
 # through the person's home; kept across reboots by a systemd mount.
 bound=$ROOT/${inside#/workspace/}
 install -d -o root -g root -m 0755 "$ROOT"
 install -d -o root -g root -m 0755 "$bound"
 unit=$(unit_of "$bound")
+
+# An idmapped bind when mount(8) and the folder's filesystem take one: tried
+# on a scratch mount point first, so that the unit below is known to work.
+method=acl
+idmap="X-mount.idmap=u:$owner:$AGENT_UID:1 g:$owner_gid:$AGENT_GID:1"
+if mount --version 2>/dev/null | grep -q idmapping; then
+  probe=$(mktemp -d)
+  if mount --bind -o "$idmap" "$REAL" "$probe" 2>/dev/null; then
+    [ "$(find "$probe" -maxdepth 0 -printf '%U')" = "$AGENT_UID" ] && method=idmap
+    umount "$probe" 2>/dev/null || umount -l "$probe"
+  fi
+  rmdir "$probe"
+fi
+
+if [ "$method" = idmap ]; then
+  say "giving $AGENT the folder through its own view of it: nothing is changed on your files"
+  options="bind,$idmap"
+else
+  # The agent's user: the folder and what it holds, and what is made in it;
+  # the person keeps their own access to what the agent makes.
+  need_setfacl
+  say "giving $AGENT each file of the folder (this filesystem has no idmapped mounts): on a large folder this takes a while"
+  if [ "$mode" = rw ]; then
+    setfacl -R -m "u:$AGENT:rwX" -m "d:u:$AGENT:rwX" -m "d:u:$owner:rwX" "$REAL" 2>/dev/null || {
+      setfacl -R -m "u:$AGENT:rwX" "$REAL"
+      find "$REAL" -type d -exec setfacl -d -m "u:$AGENT:rwX" -m "u:$owner:rwX" {} +
+    }
+  else
+    setfacl -R -m "u:$AGENT:rX" -m "d:u:$AGENT:rX" "$REAL" 2>/dev/null || {
+      setfacl -R -m "u:$AGENT:rX" "$REAL"
+      find "$REAL" -type d -exec setfacl -d -m "u:$AGENT:rX" {} +
+    }
+  fi
+  options=bind
+fi
+[ "$mode" = rw ] || options="$options,ro"
+
 cat > "/etc/systemd/system/$unit" <<UNIT
 # Written by nia-edge share: $REAL, shared with $AGENT.
 [Unit]
@@ -209,7 +248,7 @@ RequiresMountsFor=$REAL
 What=$REAL
 Where=$bound
 Type=none
-Options=bind$( [ "$mode" = ro ] && echo ',ro' )
+Options=$options
 
 [Install]
 WantedBy=local-fs.target
@@ -221,7 +260,7 @@ runuser -u "$AGENT" -- test -r "$bound" -a -x "$bound" || fail "$AGENT still can
 say "adding it to $AGENT's Hermes"
 hermes_volumes "volume-add '$bound' '$inside' $mode"
 awk -F '\t' -v p="$REAL" '$1 != p' "$SHARES" > "$SHARES.new"
-printf '%s\t%s\t%s\n' "$REAL" "$inside" "$mode" >> "$SHARES.new"
+printf '%s\t%s\t%s\t%s\n' "$REAL" "$inside" "$mode" "$method" >> "$SHARES.new"
 mv "$SHARES.new" "$SHARES"
 chmod 0644 "$SHARES"
 restart_agent
