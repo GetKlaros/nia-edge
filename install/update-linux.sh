@@ -54,6 +54,16 @@ done
 "$BIN" health || fail "nia-edge does not answer after the update: journalctl -u nia-edge" 4
 echo "update: nia-edge $before -> $("$BIN" version)"
 
+# The helpers nia-edge share runs, from the same checked release.
+for helper in share-linux.sh hermes-config.py; do
+  if curl -fsSL -o "$work/$helper" "$REPO/releases/download/$VERSION/$helper" &&
+    grep " $helper\$" "$work/SHA256SUMS" > "$work/expected-$helper" &&
+    (cd "$work" && sha256sum -c "expected-$helper" >/dev/null); then
+    install -d -o root -g root -m 0755 /usr/local/lib/nia-edge
+    install -o root -g root -m 0644 "$work/$helper" "/usr/local/lib/nia-edge/$helper"
+  fi
+done
+
 # Hermes, when this machine runs it for HERMES_USER (hermes by default): the
 # payment tool joins its MCP servers, through Hermes' own code, as the agent.
 AGENT=${HERMES_USER:-hermes}

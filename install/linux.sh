@@ -66,6 +66,10 @@ if [ "$(readlink -f "$BINARY")" != "$BIN" ]; then
 fi
 install -d -o root -g root -m 0755 "$LIB"
 install -o root -g root -m 0755 "$HERE/firewall-linux.sh" "$LIB/firewall-linux.sh"
+# Sharing a folder with the agent later (sudo nia-edge share <folder>).
+for helper in share-linux.sh hermes-config.py; do
+  [ ! -f "$HERE/$helper" ] || install -o root -g root -m 0644 "$HERE/$helper" "$LIB/$helper"
+done
 # Simulated commands (a role with simulate) need user namespaces: where
 # AppArmor restricts them, nia-edge's binary alone may make them.
 # NIA_SIMULATE=0 skips it; such commands are then refused.

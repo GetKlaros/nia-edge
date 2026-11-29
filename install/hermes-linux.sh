@@ -361,6 +361,7 @@ esac
 echo
 echo "Done. $AGENT runs Hermes: sudo -iu $AGENT hermes"
 echo "  - its terminal and file tools run in $IMAGE, without network or host directory;"
+echo "    to let it work on a folder of yours: sudo nia-edge share /path/to/your/project"
 echo "  - its model and every connection go through nia-edge, decided by Nia."
 if [ "$TELEGRAM" -eq 1 ]; then
   echo

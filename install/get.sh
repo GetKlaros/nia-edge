@@ -168,7 +168,7 @@ main() {
   say "Euthyna: nia-edge $VERSION"
   curl -fsSL -o "$work/SHA256SUMS" "$REPO/releases/download/$VERSION/SHA256SUMS" || fail "cannot download the release"
   : > "$work/expected"
-  for file in "$binary" get.sh linux.sh firewall-linux.sh apparmor-linux.sh mcp-linux.sh hermes-linux.sh hermes-config.py openclaw-linux.sh openclaw-config.mjs update-linux.sh; do
+  for file in "$binary" get.sh linux.sh firewall-linux.sh apparmor-linux.sh mcp-linux.sh hermes-linux.sh hermes-config.py openclaw-linux.sh openclaw-config.mjs share-linux.sh update-linux.sh; do
     grep " $file\$" "$work/SHA256SUMS" >> "$work/expected" || continue
     curl -fsSL -o "$work/$file" "$REPO/releases/download/$VERSION/$file" || fail "cannot download $file"
   done
