@@ -247,16 +247,17 @@ func (c *Client) PaymentRefused(ctx context.Context, key, vault, transaction str
 	return c.post(ctx, "/edge/v1/payment-refused", key, map[string]string{"vault": vault, "transaction": transaction}, http.StatusOK, nil)
 }
 
-// Visa asks Nia for the visa of an operation the agent prepared in its
-// vault. Nia signs it only for the call its model path allowed.
-func (c *Client) Visa(ctx context.Context, key, session, run, tool string, arguments json.RawMessage, opID string) (json.RawMessage, error) {
+// AuthorizePayment asks Nia whether an operation the agent prepared in its
+// vault is the call its model path allowed. Nia signs nothing: the agent's
+// key authorizes the operation, within the role the vault gives it.
+func (c *Client) AuthorizePayment(ctx context.Context, key, session, run, tool string, arguments json.RawMessage, opID string) (json.RawMessage, error) {
 	var answer json.RawMessage
 	headers := map[string]string{"x-nia-session-id": session}
 	if run != "" {
 		headers["x-nia-run-id"] = run
 	}
 	body := map[string]any{"tool": tool, "arguments": arguments, "op_id": opID}
-	if err := c.callWith(ctx, http.MethodPost, "/v1/payments/visa", key, headers, body, http.StatusOK, &answer); err != nil {
+	if err := c.callWith(ctx, http.MethodPost, "/v1/payments/authorize", key, headers, body, http.StatusOK, &answer); err != nil {
 		return nil, err
 	}
 	return answer, nil

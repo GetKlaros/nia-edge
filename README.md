@@ -768,12 +768,15 @@ nia-edge then
    the agent pay, its chain, its token and the fees;
 2. calls the vault's `prepare` with the payment account: the vault checks the
    transaction against the rule the organization set and holds it;
-3. asks Nia for the operation's visa: Nia plans the payment again, reads the
-   operation from the vault and signs a visa only if it is that plan;
-4. calls `authorize` with the visa, which the vault checks and accepts once,
-   and the vault has the transaction signed; Nia sends it to its chain.
+3. asks Nia whether the operation is the payment it allowed
+   (`/v1/payments/authorize`): Nia plans the payment again, reads the
+   operation from the vault and allows it only if it is that plan;
+4. calls `authorize` with the payment account, and the vault has the
+   transaction signed within the agent's role; Nia sends it to its chain and
+   has the vault settle it once NEAR MPC attested its block.
 
-Without a visa, nia-edge cancels the operation (`cancel_prepared`): its
+Nia signs nothing for a payment: the vault's role bounds the agent's key.
+Unless Nia allows the operation, nia-edge cancels the operation (`cancel_prepared`): its
 allowance goes back to the role. The key never leaves the machine, the agent
 never holds it, and nothing logs it.
 

@@ -50,12 +50,12 @@ func (f *fakeChain) Call(_ context.Context, account Account, contract string, ca
 	return near.Outcome{Hash: "h2", Value: []byte("null")}, nil
 }
 
-type fakeVisas struct {
-	answer *VisaAnswer
+type fakeNia struct {
+	answer *Answer
 	asked  []string
 }
 
-func (f *fakeVisas) Visa(_ context.Context, tool string, arguments json.RawMessage, opID string) (*VisaAnswer, error) {
+func (f *fakeNia) Authorize(_ context.Context, tool string, arguments json.RawMessage, opID string) (*Answer, error) {
 	f.asked = append(f.asked, tool+" "+opID+" "+string(arguments))
 	if f.answer == nil {
 		return nil, errors.New("unreachable")
@@ -81,9 +81,9 @@ func (f *fakePlans) Plan(_ context.Context, _ json.RawMessage) (*Payment, error)
 		AllowanceAmount: "10000", Reference: "invoice-42", GasLimit: "100000", MaxFeePerGas: "1000000000", MaxPriorityFeePerGas: "1000000"}}, nil
 }
 
-func setup(account bool) (*Handler, *fakeChain, *fakeVisas, *local.Releases) {
+func setup(account bool) (*Handler, *fakeChain, *fakeNia, *local.Releases) {
 	chain := &fakeChain{}
-	visas := &fakeVisas{answer: &VisaAnswer{Decision: "allow", Approval: json.RawMessage(`{"visa":{"visa_nonce":7},"signature":"c2ln"}`)}}
+	nia := &fakeNia{answer: &Answer{Decision: "allow"}}
 	releases := &local.Releases{Prefix: "mcp__"}
 	key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{1}, 32))
 	return &Handler{
@@ -93,8 +93,8 @@ func setup(account bool) (*Handler, *fakeChain, *fakeVisas, *local.Releases) {
 			}
 			return Account{ID: "agent.testnet", Key: key}, nil
 		},
-		Releases: releases, Chain: chain, Plans: &fakePlans{}, Visas: visas, Version: "test", Now: func() time.Time { return now },
-	}, chain, visas, releases
+		Releases: releases, Chain: chain, Plans: &fakePlans{}, Nia: nia, Version: "test", Now: func() time.Time { return now },
+	}, chain, nia, releases
 }
 
 func pay(t *testing.T, h http.Handler, arguments string) map[string]any {
@@ -114,8 +114,8 @@ func textOf(result map[string]any) string {
 	return result["content"].([]any)[0].(map[string]any)["text"].(string)
 }
 
-func TestItPaysOnlyTheReleasedCallOncePreparedVisaedAndAuthorized(t *testing.T) {
-	h, chain, visas, releases := setup(true)
+func TestItPaysOnlyTheReleasedCallOncePreparedAllowedAndAuthorized(t *testing.T) {
+	h, chain, nia, releases := setup(true)
 	if result := pay(t, h, args); result["isError"] != true || len(chain.calls) != 0 {
 		t.Fatalf("paid without a release: %v %v", result, chain.calls)
 	}
@@ -131,11 +131,12 @@ func TestItPaysOnlyTheReleasedCallOncePreparedVisaedAndAuthorized(t *testing.T) 
 	if len(request["target"].([]any)) != 20 || len(request["calldata"].([]any)) != 68 || request["value"] != "0" || chain.calls[0].args["role"] != "payments" {
 		t.Fatalf("prepare args %v", chain.calls[0].args)
 	}
-	if approval := chain.calls[1].args["approval"].(map[string]any); approval["signature"] != "c2ln" {
+	// authorize takes the operation alone: Nia signs nothing for it.
+	if _, has := chain.calls[1].args["approval"]; has || len(chain.calls[1].args) != 1 || chain.calls[1].args["op_id"] == nil {
 		t.Fatalf("authorize args %v", chain.calls[1].args)
 	}
-	if len(visas.asked) != 1 || !strings.HasPrefix(visas.asked[0], "mcp__nia_pay__pay "+strings.Repeat("11", 32)+" ") {
-		t.Fatalf("%v", visas.asked)
+	if len(nia.asked) != 1 || !strings.HasPrefix(nia.asked[0], "mcp__nia_pay__pay "+strings.Repeat("11", 32)+" ") {
+		t.Fatalf("%v", nia.asked)
 	}
 	// The release is spent.
 	if result := pay(t, h, args); result["isError"] != true || len(chain.calls) != 2 {
@@ -143,10 +144,10 @@ func TestItPaysOnlyTheReleasedCallOncePreparedVisaedAndAuthorized(t *testing.T) 
 	}
 }
 
-func TestWithoutAVisaTheOperationIsCancelled(t *testing.T) {
-	for _, answer := range []*VisaAnswer{nil, {Decision: "deny", Message: "not allowed"}, {Decision: "require_approval"}} {
-		h, chain, visas, releases := setup(true)
-		visas.answer = answer
+func TestWithoutNiasAllowTheOperationIsCancelled(t *testing.T) {
+	for _, answer := range []*Answer{nil, {Decision: "deny", Message: "not allowed"}, {Decision: "require_approval"}} {
+		h, chain, nia, releases := setup(true)
+		nia.answer = answer
 		releases.Release("mcp__nia_pay__pay", args, now)
 		result := pay(t, h, args)
 		if result["isError"] != true || len(chain.calls) != 2 || chain.calls[1].method != "cancel_prepared" {
@@ -161,17 +162,17 @@ func TestNothingIsSentWhenItCannotPay(t *testing.T) {
 	if result := pay(t, h, args); result["isError"] != true || len(chain.calls) != 0 {
 		t.Fatal("paid without an account")
 	}
-	h, chain, visas, releases := setup(true)
+	h, chain, nia, releases := setup(true)
 	chain.refuse = "Smart contract panicked: ERR_PERMISSION_DENIED:NoPermission"
 	releases.Release("mcp__nia_pay__pay", args, now)
-	if result := pay(t, h, args); result["isError"] != true || !strings.Contains(textOf(result), "ERR_PERMISSION_DENIED") || len(visas.asked) != 0 {
-		t.Fatal("asked a visa for a refused operation")
+	if result := pay(t, h, args); result["isError"] != true || !strings.Contains(textOf(result), "ERR_PERMISSION_DENIED") || len(nia.asked) != 0 {
+		t.Fatal("asked Nia about a refused operation")
 	}
 	// A reference already used: said as such, and nothing is asked of Nia.
-	h, chain, visas, releases = setup(true)
+	h, chain, nia, releases = setup(true)
 	chain.refuse = "Smart contract panicked: ERR_REFERENCE_ALREADY_USED"
 	releases.Release("mcp__nia_pay__pay", args, now)
-	if result := pay(t, h, args); result["isError"] != true || !strings.Contains(textOf(result), "was already made") || len(visas.asked) != 0 {
+	if result := pay(t, h, args); result["isError"] != true || !strings.Contains(textOf(result), "was already made") || len(nia.asked) != 0 {
 		t.Fatal("a used reference was not reported as paid already")
 	}
 	for _, bad := range []string{
