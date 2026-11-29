@@ -44,6 +44,7 @@ while [ $# -gt 0 ]; do
     --remove) ACTION=remove; shift ;;
     --list) ACTION=list; shift ;;
     --read-only) READ_ONLY=1; shift ;;
+    --network-only) ACTION=network; shift ;;
     -*) fail "unknown option $1 (--read-only, --remove, --list)" ;;
     *) [ -z "$TARGET" ] || fail "one folder at a time"; TARGET=$1; shift ;;
   esac
@@ -63,7 +64,7 @@ if [ "$ACTION" = list ]; then
   exit 0
 fi
 
-[ -n "$TARGET" ] || fail "which folder? sudo nia-edge share <folder>"
+[ -n "$TARGET" ] || [ "$ACTION" = network ] || fail "which folder? sudo nia-edge share <folder>"
 AGENT_UID=$(id -u "$AGENT" 2>/dev/null) || fail "no agent user $AGENT on this machine (NIA_AGENT names another)"
 AGENT_HOME=$(getent passwd "$AGENT" | cut -d: -f6)
 [ -d "$AGENT_HOME/.hermes" ] || fail "$AGENT runs no Hermes: sharing a folder works with Hermes only, for now"
@@ -111,6 +112,13 @@ restart_agent() {
     as_agent "timeout 120 systemctl --user restart hermes-gateway" || say "restart $AGENT's gateway yourself: sudo -iu $AGENT hermes gateway restart"
   fi
 }
+
+# Used by the update: the terminal's network through nia-edge's proxy, nothing shared.
+if [ "$ACTION" = network ]; then
+  hermes_volumes "sandbox-network"
+  restart_agent
+  exit 0
+fi
 
 case "$TARGET" in /*) ;; *) TARGET=$(pwd)/$TARGET ;; esac
 [ -d "$TARGET" ] || fail "$TARGET is not a folder"

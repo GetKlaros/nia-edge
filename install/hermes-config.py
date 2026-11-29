@@ -26,6 +26,10 @@ Run as the agent, with Hermes' Python, -I, and HERMES_HOME set. One argument
             lists a folder of the machine in the terminal's containers
             (terminal.docker_volumes), and lets git there trust a folder
             another user owns (install/share-linux.sh)
+  sandbox-network
+            gives the terminal's containers a network whose only way out is
+            nia-edge's proxy: Podman's pasta, its gateway (10.0.2.2) the
+            machine's loopback, where the agent's user reaches nia-edge alone
   volume-remove <host path>
             takes it out of that list
   pay       adds nia-edge's payment tool, as "nia_pay": the model sees
@@ -233,7 +237,43 @@ def volumes(mode: str, path: str, inside: str = "", access: str = "rw") -> int:
     return 0
 
 
+# The terminal's containers: pasta, with a fixed address and a gateway that is
+# the machine's loopback (--map-gw). The firewall lets the agent's user, who
+# runs pasta, reach nia-edge only there, and nothing outside.
+SANDBOX_GATEWAY = "10.0.2.2"
+SANDBOX_NETWORK = f"--network=pasta:--map-gw,-a,10.0.2.15,-n,24,-g,{SANDBOX_GATEWAY}"
+SANDBOX_PROXY = f"http://{SANDBOX_GATEWAY}:3128"
+SANDBOX_ENV = {
+    "HTTPS_PROXY": SANDBOX_PROXY, "HTTP_PROXY": SANDBOX_PROXY, "https_proxy": SANDBOX_PROXY, "http_proxy": SANDBOX_PROXY,
+    "NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1", "NODE_USE_ENV_PROXY": "1",
+}
+
+
+def sandbox_network() -> int:
+    from hermes_cli.config import read_raw_config, save_config
+
+    config = read_raw_config()
+    terminal = config.get("terminal")
+    if not isinstance(terminal, dict):
+        terminal = {}
+    extra = terminal.get("docker_extra_args")
+    extra = [str(item) for item in extra] if isinstance(extra, list) else []
+    # Any other network the configuration named gives way to this one.
+    extra = [item for item in extra if not (item.startswith("--network") or item.startswith("--net=") or item == "--net")]
+    terminal["docker_extra_args"] = extra + [SANDBOX_NETWORK]
+    terminal["docker_network"] = True
+    env = terminal.get("docker_env")
+    env = dict(env) if isinstance(env, dict) else {}
+    env.update(SANDBOX_ENV)
+    terminal["docker_env"] = env
+    config["terminal"] = terminal
+    save_config(config)
+    return 0
+
+
 def main(mode: str, *rest: str) -> int:
+    if mode == "sandbox-network" and not rest:
+        return sandbox_network()
     if mode in ("local", "remote") and len(rest) == 1:
         return local(rest[0], mode)
     if mode == "volume-add" and len(rest) == 3:
