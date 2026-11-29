@@ -20,6 +20,10 @@ import (
 // maxAnswer bounds what is read from Nia: these answers are small.
 const maxAnswer = 64 * 1024
 
+// maxPolicy bounds a signed policy, which lists every host of the site
+// categories its role refuses: thousands of names for the larger lists.
+const maxPolicy = 4 << 20
+
 // Report is what a machine says about itself. Nia shows it to admins and
 // never uses it to decide anything.
 type Report struct {
@@ -202,7 +206,7 @@ func (c *Client) Inventory(ctx context.Context, key string, inventory json.RawMe
 // verified here: policy.Open does that, with the key pinned at enrollment.
 func (c *Client) SignedPolicy(ctx context.Context, key string) (policy.Signed, error) {
 	var answer policy.Signed
-	if err := c.call(ctx, http.MethodGet, "/edge/v1/policy", key, nil, http.StatusOK, &answer); err != nil {
+	if err := c.callWithin(ctx, maxPolicy, http.MethodGet, "/edge/v1/policy", key, nil, nil, http.StatusOK, &answer); err != nil {
 		return policy.Signed{}, err
 	}
 	return answer, nil
@@ -263,6 +267,10 @@ func (c *Client) call(ctx context.Context, method, path, bearer string, body any
 }
 
 func (c *Client) callWith(ctx context.Context, method, path, bearer string, headers map[string]string, body any, want int, answer any) error {
+	return c.callWithin(ctx, maxAnswer, method, path, bearer, headers, body, want, answer)
+}
+
+func (c *Client) callWithin(ctx context.Context, limit int, method, path, bearer string, headers map[string]string, body any, want int, answer any) error {
 	var payload io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -286,11 +294,11 @@ func (c *Client) callWith(ctx context.Context, method, path, bearer string, head
 		return fmt.Errorf("cannot reach Nia: %w", err)
 	}
 	defer response.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
+	raw, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
 	if err != nil {
 		return fmt.Errorf("reading Nia's answer: %w", err)
 	}
-	if len(raw) > maxAnswer {
+	if len(raw) > limit {
 		return errors.New("Nia's answer is too large")
 	}
 	if response.StatusCode != want {

@@ -204,3 +204,24 @@ func TestPaymentKeyAndVisa(t *testing.T) {
 		t.Fatal(string(raw), err)
 	}
 }
+
+func TestAPolicyMayHoldLongListsButOtherAnswersStaySmall(t *testing.T) {
+	// A role refusing a few site categories lists thousands of hosts.
+	payload := strings.Repeat("a", 1<<20)
+	c := client(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"payload":%q,"signature":"s","key_id":"k","alg":"ed25519"}`, payload)
+	})
+	signed, err := c.SignedPolicy(context.Background(), "nia_key")
+	if err != nil || signed.Payload != payload {
+		t.Fatalf("policy of %d bytes: %v", len(signed.Payload), err)
+	}
+	if _, err := c.Heartbeat(context.Background(), "nia_key", report, ""); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Errorf("a megabyte heartbeat answer was read: %v", err)
+	}
+	huge := client(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"payload":%q}`, strings.Repeat("a", 5<<20))
+	})
+	if _, err := huge.SignedPolicy(context.Background(), "nia_key"); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Errorf("a policy past 4 MiB was read: %v", err)
+	}
+}
