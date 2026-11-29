@@ -256,14 +256,14 @@ hermes_provider host >/dev/null 2>&1 ||
 # Payments from the company's vault, through nia-edge: mcp__nia_pay__pay.
 hermes_provider pay >/dev/null 2>&1 ||
   fail "$AGENT's Hermes already has an MCP server named nia_pay: rename it, Nia's payment tool takes that name"
-rm -rf "$helper_dir"
 if [ -n "$elsewhere" ]; then
   say "these MCP servers of $AGENT run a command $AGENT may not reach; run each in a container (sudo sh mcp-linux.sh add <name> <image archive> -- <command>) or copy it under $AGENT_HOME:"
   printf '%s\n' "$elsewhere" | sed 's/^/install:   /'
 fi
 [ -z "${HERMES_MODEL:-}" ] || set_hermes model.default "$HERMES_MODEL"
 set_hermes terminal.backend docker
-set_hermes terminal.docker_network false
+# Its network: nia-edge's proxy and nothing else (hermes-config.py sandbox-network).
+hermes_provider sandbox-network >/dev/null || fail "cannot give $AGENT's terminal the proxy of nia-edge"
 set_hermes terminal.docker_mount_cwd_to_workspace false
 # Hermes takes HERMES_DOCKER_BINARY only as the path of a file, else the
 # docker on the PATH: the path of podman, never a rootful daemon.
@@ -271,11 +271,12 @@ PODMAN=$(command -v podman)
 case "$PODMAN" in /*) ;; *) fail "podman is not a file on the PATH: $PODMAN" ;; esac
 set_hermes HERMES_DOCKER_BINARY "$PODMAN"
 [ -z "${HERMES_SANDBOX_IMAGE:-}" ] || set_hermes terminal.docker_image "$HERMES_SANDBOX_IMAGE"
+rm -rf "$helper_dir"
 get_hermes() { as_agent "hermes config get $1" 2>/dev/null | tail -n 1; }
 [ "$(get_hermes terminal.backend)" = docker ] || fail "Hermes does not report terminal.backend docker"
-case "$(get_hermes terminal.docker_network)" in
-  false | False) ;;
-  *) fail "Hermes does not report terminal.docker_network false" ;;
+case "$(get_hermes terminal.docker_extra_args)" in
+  *--network=pasta:--map-gw,-a,10.0.2.15,-n,24,-g,10.0.2.2*) ;;
+  *) fail "Hermes does not report the terminal's network through nia-edge" ;;
 esac
 IMAGE=$(get_hermes terminal.docker_image)
 [ -n "$IMAGE" ] || fail "Hermes names no image for its terminal"
@@ -357,10 +358,19 @@ homes=$(as_agent "podman run --rm --network=none '$IMAGE' ls -A /home /root" 2>&
 case "$homes" in
   *"$AGENT"* | *.hermes*) fail "a container of $AGENT sees its home: $homes" 5 ;;
 esac
+# Its terminal's network: nia-edge's proxy at the gateway, nothing outside.
+NET='--network=pasta:--map-gw,-a,10.0.2.15,-n,24,-g,10.0.2.2'
+if as_agent "podman run --rm '$IMAGE' sh -c 'command -v bash'" >/dev/null 2>&1; then
+  as_agent "podman run --rm $NET '$IMAGE' bash -c 'exec 3<>/dev/tcp/10.0.2.2/3128'" >/dev/null 2>&1 ||
+    fail "a container of $AGENT cannot reach nia-edge's proxy (is /dev/net/tun open to users?)" 5
+  if as_agent "podman run --rm $NET '$IMAGE' timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443'" >/dev/null 2>&1; then
+    fail "a container of $AGENT reaches the internet without nia-edge" 5
+  fi
+fi
 
 echo
 echo "Done. $AGENT runs Hermes: sudo -iu $AGENT hermes"
-echo "  - its terminal and file tools run in $IMAGE, without network or host directory;"
+echo "  - its terminal and file tools run in $IMAGE, without host directory, its network through nia-edge;"
 echo "    to let it work on a folder of yours: sudo nia-edge share /path/to/your/project"
 echo "  - its model and every connection go through nia-edge, decided by Nia."
 if [ "$TELEGRAM" -eq 1 ]; then
