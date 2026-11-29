@@ -99,20 +99,20 @@ func reportPayment(ctx context.Context, client *niaclient.Client, key, path stri
 	}
 }
 
-// niaVisas asks Nia for visas with the machine's key.
-type niaVisas struct {
+// niaAuthorizer asks Nia about each prepared payment with the machine's key.
+type niaAuthorizer struct {
 	client            *niaclient.Client
 	key, session, run string
 }
 
-func (v niaVisas) Visa(ctx context.Context, tool string, arguments json.RawMessage, opID string) (*paymcp.VisaAnswer, error) {
-	raw, err := v.client.Visa(ctx, v.key, v.session, v.run, tool, arguments, opID)
+func (v niaAuthorizer) Authorize(ctx context.Context, tool string, arguments json.RawMessage, opID string) (*paymcp.Answer, error) {
+	raw, err := v.client.AuthorizePayment(ctx, v.key, v.session, v.run, tool, arguments, opID)
 	if err != nil {
 		return nil, err
 	}
-	var answer paymcp.VisaAnswer
+	var answer paymcp.Answer
 	if err := json.Unmarshal(raw, &answer); err != nil {
-		return nil, errors.New("Nia's visa cannot be read")
+		return nil, errors.New("Nia's answer cannot be read")
 	}
 	return &answer, nil
 }
@@ -139,8 +139,8 @@ func (p niaPlans) Plan(ctx context.Context, arguments json.RawMessage) (*paymcp.
 	return &plan, nil
 }
 
-// payHandler is the payment tool: Nia plans each payment and signs its visa,
-// the vault prepares and checks it. Every part is set, or nothing is paid.
+// payHandler is the payment tool: Nia plans each payment and allows it, the
+// vault prepares and checks it. Every part is set, or nothing is paid.
 func payHandler(payments *paymentAccount, releases *local.Releases, nia *niaclient.Client, key, session, run string) *paymcp.Handler {
 	return &paymcp.Handler{
 		Account:  payments.get,
@@ -149,7 +149,7 @@ func payHandler(payments *paymentAccount, releases *local.Releases, nia *niaclie
 		Prefix:   "mcp__nia_pay__",
 		Chain:    &paymcp.NearChain{HTTP: niaclient.NewHTTPClient(3 * time.Minute)},
 		Plans:    niaPlans{client: nia, key: key},
-		Visas:    niaVisas{client: nia, key: key, session: session, run: run},
+		Nia:      niaAuthorizer{client: nia, key: key, session: session, run: run},
 		Refusals: niaRefusals{client: nia, key: key},
 		Version:  version,
 	}

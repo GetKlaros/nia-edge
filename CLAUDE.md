@@ -150,8 +150,9 @@ private code base; this repository is public.
   the model path for the same canonical arguments; once the session is
   tainted it waits for a human whatever the role allows, and an observed
   role enforces it; it is prepared in the
-  vault, authorized only with the visa Nia signed for that operation, and
-  cancelled without one.
+  vault, authorized by the agent's key only once Nia allowed that operation
+  (the vault's own role is the bound: Nia signs nothing for it), and
+  cancelled otherwise.
 - What the machine reports about itself decides nothing. nia-edge's log of
   decisions (`decisions.jsonl`, 0600, beside the state file) holds tools,
   hosts, verdicts and Nia's reasons, redacted: never a prompt, an argument

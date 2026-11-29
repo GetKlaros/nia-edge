@@ -1,9 +1,9 @@
 // Package paymcp is Nia's payment tool for the agent, nia-pay: an MCP server
 // on nia-edge's own address with one tool, pay. A payment is an operation of
 // the tenant's vault on NEAR: nia-edge prepares it with the agent's payment
-// account, asks Nia for its visa, and authorizes it with that visa. The vault
-// checks the operation against the role it gives the agent, and accepts a
-// visa once.
+// account, asks Nia whether it is the payment Nia allowed, then authorizes
+// it with the same account. The vault checks the operation against the role
+// it gives the agent: that role is the bound, and Nia signs nothing.
 //
 // A call runs only when the model path released that exact call (same tool,
 // same canonical arguments, once). The payment key is in the state file; the
@@ -41,12 +41,11 @@ type Chain interface {
 	Call(ctx context.Context, account Account, contract string, call near.FunctionCall, waitUntil string) (near.Outcome, error)
 }
 
-// VisaAnswer is Nia's answer to a visa request.
-type VisaAnswer struct {
-	Decision string          `json:"decision"`
-	Reason   string          `json:"reason"`
-	Message  string          `json:"message"`
-	Approval json.RawMessage `json:"approval"`
+// Answer is Nia's answer for one prepared operation.
+type Answer struct {
+	Decision string `json:"decision"`
+	Reason   string `json:"reason"`
+	Message  string `json:"message"`
 }
 
 // Plans asks Nia which vault operation a payment is.
@@ -54,9 +53,9 @@ type Plans interface {
 	Plan(ctx context.Context, arguments json.RawMessage) (*Payment, error)
 }
 
-// Visas asks Nia for the visa of one prepared operation.
-type Visas interface {
-	Visa(ctx context.Context, tool string, arguments json.RawMessage, opID string) (*VisaAnswer, error)
+// Authorizer asks Nia whether one prepared operation is the payment it allowed.
+type Authorizer interface {
+	Authorize(ctx context.Context, tool string, arguments json.RawMessage, opID string) (*Answer, error)
 }
 
 // Refusals is told of a call the vault refused (its NEAR transaction), so
@@ -75,7 +74,7 @@ type Handler struct {
 	Prefix string
 	Chain  Chain
 	Plans  Plans
-	Visas  Visas
+	Nia    Authorizer
 	// Refusals, when set, hears of each refusal of the vault.
 	Refusals Refusals
 	Version  string
@@ -306,7 +305,7 @@ func (h *Handler) call(ctx context.Context, params json.RawMessage) (map[string]
 		return text(err.Error(), true), nil
 	}
 	// A part missing is a machine set up wrong: refused before the release is spent.
-	if h.Account == nil || h.Chain == nil || h.Plans == nil || h.Visas == nil {
+	if h.Account == nil || h.Chain == nil || h.Plans == nil || h.Nia == nil {
 		return text("[Nia agent firewall] This machine's payment tool is not set up: nothing was paid.", true), nil
 	}
 	prefix := h.Prefix
@@ -324,7 +323,7 @@ func (h *Handler) call(ctx context.Context, params json.RawMessage) (map[string]
 	defer cancel()
 
 	// Nia knows the vault, its chain and its fees; it plans the payment again
-	// before signing a visa, so a plan changed on the way gets none.
+	// before it allows the operation, so a plan changed on the way is refused.
 	payment, err := h.Plans.Plan(runCtx, p.Arguments)
 	if err != nil {
 		return text("[Nia agent firewall] Nothing was paid: "+err.Error(), true), nil
@@ -363,25 +362,26 @@ func (h *Handler) call(ctx context.Context, params json.RawMessage) (map[string]
 	opID := hex.EncodeToString(id)
 	opArgs, _ := json.Marshal(map[string]any{"op_id": operation.OpID})
 
-	answer, err := h.Visas.Visa(runCtx, prefix+"pay", p.Arguments, opID)
-	if err != nil || answer.Decision != "allow" || len(answer.Approval) == 0 {
+	answer, err := h.Nia.Authorize(runCtx, prefix+"pay", p.Arguments, opID)
+	if err != nil || answer == nil || answer.Decision != "allow" {
 		// The prepared operation holds the role's allowance: give it back.
 		_, _ = h.Chain.Call(context.WithoutCancel(runCtx), account, payment.Vault, near.FunctionCall{Method: "cancel_prepared", Args: opArgs, Gas: cancelGas}, "INCLUDED_FINAL")
 		why := "Nia could not be reached"
 		if err != nil {
 			why = err.Error()
+		} else if answer == nil {
+			why = "Nia's answer cannot be read"
 		} else if answer.Message != "" {
 			why = answer.Message
 		} else if answer.Reason != "" {
 			why = answer.Reason
 		}
-		return text("[Nia agent firewall] No visa for operation "+opID+": "+why+". The operation was cancelled; nothing was paid.", true), nil
+		return text("[Nia agent firewall] Nia did not allow operation "+opID+": "+why+". The operation was cancelled; nothing was paid.", true), nil
 	}
 
-	authorizeArgs, _ := json.Marshal(map[string]any{"op_id": operation.OpID, "approval": answer.Approval})
-	authorized, err := h.Chain.Call(runCtx, account, payment.Vault, near.FunctionCall{Method: "authorize", Args: authorizeArgs, Gas: authorizeGas, Deposit: new(big.Int)}, "EXECUTED_OPTIMISTIC")
+	authorized, err := h.Chain.Call(runCtx, account, payment.Vault, near.FunctionCall{Method: "authorize", Args: opArgs, Gas: authorizeGas, Deposit: new(big.Int)}, "EXECUTED_OPTIMISTIC")
 	if err != nil {
-		return text("Operation "+opID+" has its visa, but authorize did not reach NEAR: "+err.Error(), true), nil
+		return text("Operation "+opID+" was allowed by Nia, but authorize did not reach NEAR: "+err.Error(), true), nil
 	}
 	if authorized.Failure != "" {
 		h.refused(runCtx, payment.Vault, authorized.Hash)

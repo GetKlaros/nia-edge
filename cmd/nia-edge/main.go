@@ -401,7 +401,7 @@ func serve(ctx context.Context, args []string, getenv func(string) string, stdou
 		Version:  version,
 	}
 	// The payment tool: the agent's payment key is made here and kept in the
-	// state file; Nia links its account and signs each payment's visa.
+	// state file; Nia links its account and allows each payment.
 	payments, err := paymentKey(statePath(*stateFile, getenv), &renewed)
 	if err != nil {
 		return err

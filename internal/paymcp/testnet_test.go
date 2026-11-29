@@ -15,7 +15,7 @@ import (
 	"github.com/GetKlaros/nia-edge/internal/niaclient"
 )
 
-// TestTestnetPayment pays on NEAR testnet through a Nia that signs visas for
+// TestTestnetPayment pays on NEAR testnet through a Nia that allows payments for
 // the vault. It runs only when NIA_E2E_NIA, NIA_E2E_KEY_FILE, NIA_E2E_VAULT,
 // NIA_E2E_ACCOUNT and NIA_E2E_SEED are set.
 func TestTestnetPayment(t *testing.T) {
@@ -41,7 +41,7 @@ func TestTestnetPayment(t *testing.T) {
 		Account:  func() (Account, error) { return Account{ID: accountID, Key: ed25519.NewKeyFromSeed(seed)}, nil },
 		Releases: releases,
 		Chain:    &NearChain{HTTP: niaclient.NewHTTPClient(3 * time.Minute)},
-		Visas:    e2eVisas{client: client, key: strings.TrimSpace(string(key))},
+		Nia:      e2eNia{client: client, key: strings.TrimSpace(string(key))},
 		Version:  "e2e",
 	}
 	reference := fmt.Sprintf("e2e-%d", time.Now().Unix())
@@ -59,17 +59,17 @@ func TestTestnetPayment(t *testing.T) {
 	}
 }
 
-type e2eVisas struct {
+type e2eNia struct {
 	client *niaclient.Client
 	key    string
 }
 
-func (v e2eVisas) Visa(ctx context.Context, tool string, arguments json.RawMessage, opID string) (*VisaAnswer, error) {
-	raw, err := v.client.Visa(ctx, v.key, "e2e", "", tool, arguments, opID)
+func (v e2eNia) Authorize(ctx context.Context, tool string, arguments json.RawMessage, opID string) (*Answer, error) {
+	raw, err := v.client.AuthorizePayment(ctx, v.key, "e2e", "", tool, arguments, opID)
 	if err != nil {
 		return nil, err
 	}
-	var answer VisaAnswer
+	var answer Answer
 	return &answer, json.Unmarshal(raw, &answer)
 }
 
@@ -81,7 +81,7 @@ func envOr(name, fallback string) string {
 }
 
 // e2ePlans plans as Nia does for Base Sepolia's USDC: the run has no
-// machine key to ask Nia's plan with, and Nia plans it again for the visa.
+// machine key to ask Nia's plan with, and Nia plans it again before it allows it.
 type e2ePlans struct{ vault string }
 
 func (p e2ePlans) Plan(_ context.Context, arguments json.RawMessage) (*Payment, error) {
