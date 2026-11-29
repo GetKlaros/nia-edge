@@ -21,13 +21,15 @@
 # (terminal.docker_volumes), and its terminal's containers are started again
 # to see it.
 #
-# NIA_AGENT names the agent's user (default: hermes).
+# NIA_AGENT names the agent's user (default: the one nia-edge closed).
 set -eu
 
 LIB=/usr/local/lib/nia-edge
 SHARES=/var/lib/nia-edge/shares
 ROOT=/srv/nia-shares
-AGENT=${NIA_AGENT:-hermes}
+# The agent's user: NIA_AGENT, else the one the installer closed, else hermes.
+AGENT=${NIA_AGENT:-$(systemctl cat nia-agent-firewall.service 2>/dev/null | sed -n 's#.*firewall-linux.sh apply \([^ ]*\).*#\1#p' | head -n 1)}
+AGENT=${AGENT:-hermes}
 
 fail() { echo "share: $1" >&2; exit "${2:-2}"; }
 say() { echo "share: $1"; }
