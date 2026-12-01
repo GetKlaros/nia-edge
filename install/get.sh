@@ -20,11 +20,11 @@
 #   NIA_ENROLL_TOKEN_FILE  a file holding the code (it is not deleted)
 #   EUTHYNA_AGENT          hermes | openclaw | claude-code | codex | gemini-cli | opencode
 #   EUTHYNA_FROM           the account whose agent is taken over
-#   EUTHYNA_URL            the console (default https://app.euthyna.io)
+#   EUTHYNA_URL            the console (default https://nia.euthyna.io)
 #   NIA_EDGE_VERSION       a release tag instead of the latest
 set -eu
 
-URL=${EUTHYNA_URL:-https://app.euthyna.io}
+URL=${EUTHYNA_URL:-https://nia.euthyna.io}
 # Releases as GitHub serves them (releases/download/<tag>/<file>), mirrored at get.euthyna.io.
 REPO=${NIA_EDGE_REPO:-https://get.euthyna.io}
 STATE=/var/lib/nia-edge/state.json
